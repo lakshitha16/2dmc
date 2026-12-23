@@ -111,10 +111,8 @@ const BANNERS = [
 ];
 
 const COLLIMATOR_NODES = [
-  { id: 0, x: 310, y: 300, angle: -Math.PI / 4, radius: 18, color: "#4cc9f0" },
-  { id: 1, x: 650, y: 300, angle: (-3 * Math.PI) / 4, radius: 18, color: "#ffbe0b" },
-  { id: 2, x: 330, y: 420, angle: -Math.PI / 3, radius: 18, color: "#ff006e" },
-  { id: 3, x: 630, y: 420, angle: (-2 * Math.PI) / 3, radius: 18, color: "#00f5d4" },
+  { id: 0, x: 310, y: 345, angle: -0.35, targetAngle: 0, radius: 18, color: "#4cc9f0" },
+  { id: 1, x: 650, y: 345, angle: 0.35, targetAngle: 0, radius: 18, color: "#ffbe0b" },
 ];
 
 const EMITTERS = [
@@ -272,6 +270,17 @@ function update(dt) {
   PARTICLE_BEAMS.forEach((beam) => {
     beam.offset = (beam.offset + beam.direction * beam.speed * dt + GAME_WIDTH) % GAME_WIDTH;
   });
+
+  // Two-node mallet-pitch collimator alignment calculation
+  const err0 = Math.abs(Math.sin(COLLIMATOR_NODES[0].angle - COLLIMATOR_NODES[0].targetAngle));
+  const err1 = Math.abs(Math.sin(COLLIMATOR_NODES[1].angle - COLLIMATOR_NODES[1].targetAngle));
+  const alignmentQuality = Math.max(0, 1 - (err0 + err1) * 0.9);
+  gameState.beamAlignment.collimation = alignmentQuality;
+  gameState.beamAlignment.isAligned = alignmentQuality >= 0.92;
+
+  if (gameState.beamAlignment.isAligned) {
+    gameState.score += Math.round(50 * dt);
+  }
 
   checkWinLoseConditions();
 }
@@ -497,8 +506,9 @@ function drawHeader(ctx) {
 
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffecd1";
+  const pct = Math.round((gameState.beamAlignment.collimation ?? 0) * 100);
   ctx.fillText(
-    `Time: ${Math.ceil(gameState.loseCondition.timeRemaining)}s  |  Status: ${gameState.gameStatus.toUpperCase()}`,
+    `Collimation: ${pct}%  |  Time: ${Math.ceil(gameState.loseCondition.timeRemaining)}s`,
     GAME_WIDTH - 20,
     18
   );
@@ -692,22 +702,26 @@ function drawPlayer(ctx) {
 
 function drawParticleBeams(ctx) {
   const particleSpacing = 80;
+  const collimation = gameState.beamAlignment.collimation ?? 0;
+  // Narrow the beam aura as the two collimator nodes align
+  const auraWidth = 18 - collimation * 13;
+  const coreWidth = 2 + collimation * 2;
 
   PARTICLE_BEAMS.forEach((beam) => {
     ctx.save();
 
-    // Outer beam glow
+    // Outer beam glow (narrows when collimated)
     ctx.strokeStyle = beam.color;
-    ctx.globalAlpha = 0.22;
-    ctx.lineWidth = 10;
+    ctx.globalAlpha = 0.2 + collimation * 0.18;
+    ctx.lineWidth = auraWidth;
     ctx.beginPath();
     ctx.moveTo(0, beam.y);
     ctx.lineTo(GAME_WIDTH, beam.y);
     ctx.stroke();
 
     // Inner bright beam core
-    ctx.globalAlpha = 0.75;
-    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 0.75 + collimation * 0.25;
+    ctx.lineWidth = coreWidth;
     ctx.beginPath();
     ctx.moveTo(0, beam.y);
     ctx.lineTo(GAME_WIDTH, beam.y);
