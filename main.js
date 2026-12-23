@@ -540,10 +540,11 @@ function drawHeader(ctx) {
   );
 
   ctx.textAlign = "right";
-  ctx.fillStyle = "#ffecd1";
+  ctx.fillStyle = gameState.beamAlignment.isAligned ? "#00f5d4" : "#ffecd1";
   const pct = Math.round((gameState.beamAlignment.collimation ?? 0) * 100);
+  const alignLabel = gameState.beamAlignment.isAligned ? "ALIGNED" : "ALIGNING";
   ctx.fillText(
-    `Collimation: ${pct}%  |  Time: ${Math.ceil(gameState.loseCondition.timeRemaining)}s`,
+    `${alignLabel} (${pct}%)  |  Time: ${Math.ceil(gameState.loseCondition.timeRemaining)}s`,
     GAME_WIDTH - 20,
     18
   );
@@ -652,13 +653,14 @@ function drawCollimatorNodes(ctx) {
     }
 
     // Mallet-pitch collimator rotating housing
+    const activeColor = gameState.beamAlignment.isAligned ? "#00f5d4" : node.color;
     ctx.save();
     ctx.translate(node.x, node.y);
     ctx.rotate(node.angle);
 
     // Collimator lens barrel
     ctx.fillStyle = "#2b2147";
-    ctx.strokeStyle = node.color;
+    ctx.strokeStyle = activeColor;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.roundRect(4, -7, 26, 14, 4);
@@ -666,7 +668,7 @@ function drawCollimatorNodes(ctx) {
     ctx.stroke();
 
     // Pitch bar accent
-    ctx.fillStyle = node.color;
+    ctx.fillStyle = activeColor;
     ctx.fillRect(26, -9, 5, 18);
 
     // Base resonator disc
@@ -674,7 +676,7 @@ function drawCollimatorNodes(ctx) {
     ctx.arc(0, 0, node.radius, 0, Math.PI * 2);
     ctx.fillStyle = "#18142c";
     ctx.fill();
-    ctx.strokeStyle = node.color;
+    ctx.strokeStyle = activeColor;
     ctx.lineWidth = 3;
     ctx.stroke();
 
@@ -754,7 +756,8 @@ function drawParticleBeams(ctx) {
     ctx.lineTo(GAME_WIDTH, beam.y);
     ctx.stroke();
 
-    // Inner bright beam core
+    // Inner bright beam core (shifts to bright white-cyan when aligned)
+    ctx.strokeStyle = gameState.beamAlignment.isAligned ? "#ffffff" : beam.color;
     ctx.globalAlpha = 0.75 + collimation * 0.25;
     ctx.lineWidth = coreWidth;
     ctx.beginPath();
