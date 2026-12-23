@@ -41,7 +41,18 @@ const gameState = {
     timeLimit: 60,
     timeRemaining: 60,
   },
+  feedback: {
+    message: "",
+    color: "#00f5d4",
+    timer: 0,
+  },
 };
+
+function showFeedback(message, color = "#00f5d4", duration = 1.6) {
+  gameState.feedback.message = message;
+  gameState.feedback.color = color;
+  gameState.feedback.timer = duration;
+}
 
 function resetGameState(level = 1) {
   gameState.currentLevel = level;
@@ -459,8 +470,13 @@ function update(dt) {
 
     if (sentry.isAlerted && !wasAlerted) {
       gameState.loseCondition.misses += 1;
+      showFeedback("Sentry Alert! Stay clear of patrol radius", "#ff006e", 1.8);
     }
   });
+
+  if (gameState.feedback.timer > 0) {
+    gameState.feedback.timer = Math.max(0, gameState.feedback.timer - dt);
+  }
 
   checkBeamCollisions();
   checkWinLoseConditions();
@@ -728,6 +744,20 @@ function drawHeader(ctx) {
     18
   );
 
+  // Dampener & Sentry status row
+  const activeDampeners = ACOUSTIC_DAMPENERS.filter((d) => d.isActive).length;
+  const dampenerText =
+    ACOUSTIC_DAMPENERS.length > 0
+      ? `Dampeners: ${activeDampeners}/${ACOUSTIC_DAMPENERS.length} ACTIVE`
+      : "Dampeners: None";
+  const anySentryAlerted = SENTRIES.some((s) => s.isAlerted);
+  const sentryText = anySentryAlerted
+    ? `Sentry: ALERT (${gameState.loseCondition.misses}/${gameState.loseCondition.maxMisses})`
+    : `Sentry: CLEAR (${gameState.loseCondition.misses}/${gameState.loseCondition.maxMisses})`;
+
+  ctx.fillStyle = activeDampeners > 0 ? "#ffbe0b" : "#9ea7b3";
+  ctx.fillText(dampenerText, 20, 38);
+
   ctx.textAlign = "right";
   ctx.fillStyle = gameState.beamAlignment.isAligned ? "#00f5d4" : "#ffecd1";
   const pct = Math.round((gameState.beamAlignment.collimation ?? 0) * 100);
@@ -738,19 +768,39 @@ function drawHeader(ctx) {
     18
   );
 
-  // Guided gameplay hint for Level 1
-  ctx.fillStyle = "rgba(24, 20, 44, 0.78)";
+  ctx.fillStyle = anySentryAlerted ? "#ff006e" : "#00f5d4";
+  ctx.fillText(sentryText, GAME_WIDTH - 20, 38);
+
+  // Transient action feedback banner
+  if (gameState.feedback.timer > 0 && gameState.feedback.message) {
+    ctx.fillStyle = "rgba(24, 20, 44, 0.88)";
+    ctx.beginPath();
+    ctx.roundRect(GAME_WIDTH / 2 - 190, 52, 380, 28, 8);
+    ctx.fill();
+    ctx.strokeStyle = gameState.feedback.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = gameState.feedback.color;
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(gameState.feedback.message, GAME_WIDTH / 2, 66);
+  }
+
+  // Game instructions bar
+  ctx.fillStyle = "rgba(24, 20, 44, 0.82)";
   ctx.beginPath();
-  ctx.roundRect(GAME_WIDTH / 2 - 280, GAME_HEIGHT - 40, 560, 28, 8);
+  ctx.roundRect(GAME_WIDTH / 2 - 360, GAME_HEIGHT - 38, 720, 26, 8);
   ctx.fill();
   ctx.fillStyle = "#cbf3f0";
-  ctx.font = "600 13px system-ui, sans-serif";
+  ctx.font = "600 12px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(
-    "Level 1: Drag nodes 1 & 2 (or press 1/2 + Q/E) to align the beam into the C4 aperture",
+    "Move: WASD/Arrows  |  Select: Click/1-4  |  Rotate: Drag/Q-E  |  Reposition: Shift+Drag/IJKL  |  Reset: R",
     GAME_WIDTH / 2,
-    GAME_HEIGHT - 26
+    GAME_HEIGHT - 25
   );
 }
 
