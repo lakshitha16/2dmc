@@ -90,8 +90,8 @@ function resetGameState(level = 1) {
       { id: 3, x: 680, y: 400, angle: 0.45, targetAngle: 0, radius: 18, color: "#ffbe0b" }
     );
     ACOUSTIC_DAMPENERS.push(
-      { x: 480, y: 290, width: 26, height: 70, period: 2.8, activeDuration: 1.3, phaseOffset: 0.4, isActive: false },
-      { x: 520, y: 400, width: 26, height: 70, period: 2.8, activeDuration: 1.3, phaseOffset: 1.8, isActive: false }
+      { x: 480, y: 290, width: 26, height: 70, period: 2.6, activeDuration: 1.1, phaseOffset: 0.3, isActive: false },
+      { x: 520, y: 400, width: 26, height: 70, period: 3.4, activeDuration: 1.5, phaseOffset: 1.7, isActive: false }
     );
     SENTRIES.push(
       { x: GAME_WIDTH / 2 - 28, y: 270, minY: 245, maxY: 365, speed: 75, direction: 1, detectionRadius: 68, isAlerted: false },
@@ -478,10 +478,19 @@ function checkBeamCollisions() {
     });
   });
 
+  // Check beam <-> dampener blocking
+  PARTICLE_BEAMS.forEach((beam) => {
+    const blockingDampener = ACOUSTIC_DAMPENERS.find(
+      (d) => d.isActive && Math.abs(beam.y - d.y) <= d.height / 2
+    );
+    beam.isBlocked = Boolean(blockingDampener);
+    beam.blockedX = blockingDampener ? blockingDampener.x : GAME_WIDTH;
+  });
+
   // Check beam <-> target aperture intersections
   TARGET_AREAS.forEach((target, idx) => {
     const beamHitsTarget = PARTICLE_BEAMS.some(
-      (beam) => Math.abs(beam.y - target.y) <= target.radius * 0.55
+      (beam) => !beam.isBlocked && Math.abs(beam.y - target.y) <= target.radius * 0.55
     );
     target.isHit = beamHitsTarget && gameState.beamAlignment.isAligned;
 
@@ -1019,6 +1028,7 @@ function drawParticleBeams(ctx) {
   const coreWidth = 2 + collimation * 2;
 
   PARTICLE_BEAMS.forEach((beam) => {
+    const endX = beam.isBlocked ? beam.blockedX : GAME_WIDTH;
     ctx.save();
 
     // Outer beam glow (narrows when collimated)
@@ -1027,7 +1037,7 @@ function drawParticleBeams(ctx) {
     ctx.lineWidth = auraWidth;
     ctx.beginPath();
     ctx.moveTo(0, beam.y);
-    ctx.lineTo(GAME_WIDTH, beam.y);
+    ctx.lineTo(endX, beam.y);
     ctx.stroke();
 
     // Inner bright beam core (shifts to bright white-cyan when aligned)
@@ -1036,12 +1046,12 @@ function drawParticleBeams(ctx) {
     ctx.lineWidth = coreWidth;
     ctx.beginPath();
     ctx.moveTo(0, beam.y);
-    ctx.lineTo(GAME_WIDTH, beam.y);
+    ctx.lineTo(endX, beam.y);
     ctx.stroke();
 
     // Moving directional particles & chevrons along the beam
     ctx.globalAlpha = 0.95;
-    for (let x = beam.offset % particleSpacing; x < GAME_WIDTH; x += particleSpacing) {
+    for (let x = beam.offset % particleSpacing; x < endX; x += particleSpacing) {
       // Glowing particle orb
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
