@@ -282,7 +282,42 @@ function update(dt) {
     gameState.score += Math.round(50 * dt);
   }
 
+  checkBeamCollisions();
   checkWinLoseConditions();
+}
+
+function checkBeamCollisions() {
+  let anyTargetHit = false;
+  let lastHitIdx = -1;
+  let alignedCount = 0;
+
+  // Check beam <-> collimator node intersections
+  PARTICLE_BEAMS.forEach((beam) => {
+    COLLIMATOR_NODES.forEach((node) => {
+      node.isHitByBeam = Math.abs(beam.y - node.y) <= node.radius;
+    });
+  });
+
+  // Check beam <-> target aperture intersections
+  TARGET_AREAS.forEach((target, idx) => {
+    const beamHitsTarget = PARTICLE_BEAMS.some(
+      (beam) => Math.abs(beam.y - target.y) <= target.radius * 0.55
+    );
+    target.isHit = beamHitsTarget && gameState.beamAlignment.isAligned;
+
+    if (target.isHit) {
+      anyTargetHit = true;
+      lastHitIdx = idx;
+      alignedCount += 1;
+    }
+  });
+
+  gameState.collisionStatus.isColliding = anyTargetHit;
+  gameState.collisionStatus.hitTargetIndex = lastHitIdx;
+  if (anyTargetHit) {
+    gameState.collisionStatus.lastHitTime = elapsedTime;
+  }
+  gameState.winCondition.alignedTargets = alignedCount;
 }
 
 function drawBackground(ctx) {
@@ -443,12 +478,12 @@ function drawTargetAreas(ctx) {
   const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 3.5);
 
   TARGET_AREAS.forEach((t) => {
-    // Outer pulsing glow ring
+    // Outer pulsing glow ring (brightens when hit by collimated beam)
     ctx.beginPath();
     ctx.ellipse(t.x, t.y, t.radius + 6 + pulse * 4, (t.radius + 6 + pulse * 4) * 0.52, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = t.color;
-    ctx.globalAlpha = 0.45 + pulse * 0.35;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = t.isHit ? "#ffffff" : t.color;
+    ctx.globalAlpha = t.isHit ? 0.95 : 0.45 + pulse * 0.35;
+    ctx.lineWidth = t.isHit ? 4 : 3;
     ctx.stroke();
     ctx.globalAlpha = 1;
 
