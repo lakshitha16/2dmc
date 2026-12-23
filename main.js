@@ -64,21 +64,56 @@ function resetGameState(level = 1) {
 
   ACOUSTIC_DAMPENERS.length = 0;
   COLLIMATOR_NODES.length = 0;
+  PARTICLE_BEAMS.length = 0;
+  EMITTERS.length = 0;
+  TARGET_AREAS.length = 0;
+  SENTRIES.length = 0;
+
   if (level >= 2) {
+    gameState.winCondition.requiredTargets = 2;
+    EMITTERS.push(
+      { x: 115, y: 290, angle: 0, color: "#00f5d4", label: "Upper Emitter" },
+      { x: 115, y: 400, angle: 0, color: "#ffbe0b", label: "Lower Emitter" }
+    );
+    PARTICLE_BEAMS.push(
+      { y: 290, direction: 1, speed: 250, color: "#00f5d4", offset: 0 },
+      { y: 400, direction: 1, speed: 270, color: "#ffbe0b", offset: 140 }
+    );
+    TARGET_AREAS.push(
+      { x: 845, y: 290, radius: 30, color: "#00f5d4", ringColor: "#ffffff", note: "C4", isHit: false },
+      { x: 845, y: 400, radius: 30, color: "#ffbe0b", ringColor: "#ffffff", note: "G4", isHit: false }
+    );
     COLLIMATOR_NODES.push(
-      { id: 0, x: 260, y: 345, angle: -0.35, targetAngle: 0, radius: 18, color: "#4cc9f0" },
-      { id: 1, x: 420, y: 300, angle: 0.4, targetAngle: 0, radius: 18, color: "#ffbe0b" },
-      { id: 2, x: 580, y: 390, angle: -0.45, targetAngle: 0, radius: 18, color: "#ff006e" },
-      { id: 3, x: 720, y: 345, angle: 0.3, targetAngle: 0, radius: 18, color: "#00f5d4" }
+      { id: 0, x: 270, y: 290, angle: -0.45, targetAngle: 0, radius: 18, color: "#4cc9f0" },
+      { id: 1, x: 640, y: 315, angle: 0.4, targetAngle: 0, radius: 18, color: "#00f5d4" },
+      { id: 2, x: 310, y: 425, angle: -0.4, targetAngle: 0, radius: 18, color: "#ff006e" },
+      { id: 3, x: 680, y: 400, angle: 0.45, targetAngle: 0, radius: 18, color: "#ffbe0b" }
     );
     ACOUSTIC_DAMPENERS.push(
-      { x: 480, y: 345, width: 26, height: 76, period: 3.0, activeDuration: 1.4, phaseOffset: 0.5, isActive: false },
-      { x: 745, y: 345, width: 26, height: 76, period: 3.0, activeDuration: 1.4, phaseOffset: 2.0, isActive: false }
+      { x: 480, y: 290, width: 26, height: 70, period: 2.8, activeDuration: 1.3, phaseOffset: 0.4, isActive: false },
+      { x: 520, y: 400, width: 26, height: 70, period: 2.8, activeDuration: 1.3, phaseOffset: 1.8, isActive: false }
+    );
+    SENTRIES.push(
+      { x: GAME_WIDTH / 2 - 28, y: 270, minY: 245, maxY: 365, speed: 75, direction: 1, detectionRadius: 68, isAlerted: false },
+      { x: GAME_WIDTH / 2 + 28, y: 455, minY: 375, maxY: 485, speed: 80, direction: -1, detectionRadius: 68, isAlerted: false }
     );
   } else {
+    gameState.winCondition.requiredTargets = 1;
+    EMITTERS.push(
+      { x: 115, y: 345, angle: 0, color: "#00f5d4", label: "Level 1 Emitter" }
+    );
+    PARTICLE_BEAMS.push(
+      { y: 345, direction: 1, speed: 240, color: "#00f5d4", offset: 0 }
+    );
+    TARGET_AREAS.push(
+      { x: 845, y: 345, radius: 32, color: "#00f5d4", ringColor: "#ffffff", note: "C4", isHit: false }
+    );
     COLLIMATOR_NODES.push(
       { id: 0, x: 310, y: 345, angle: -0.35, targetAngle: 0, radius: 18, color: "#4cc9f0" },
       { id: 1, x: 650, y: 345, angle: 0.35, targetAngle: 0, radius: 18, color: "#ffbe0b" }
+    );
+    SENTRIES.push(
+      { x: GAME_WIDTH / 2, y: 280, minY: 250, maxY: 470, speed: 65, direction: 1, detectionRadius: 68, isAlerted: false }
     );
   }
 }
