@@ -32,7 +32,7 @@ const gameState = {
   },
   winCondition: {
     targetScore: 500,
-    requiredTargets: 5,
+    requiredTargets: 1,
     alignedTargets: 0,
   },
   loseCondition: {
@@ -96,11 +96,7 @@ const PLATFORMS = [
 ];
 
 const TARGET_AREAS = [
-  { x: 165, y: 266, radius: 28, color: "#00f5d4", ringColor: "#ffffff", note: "C3" },
-  { x: 795, y: 266, radius: 28, color: "#ffbe0b", ringColor: "#ffffff", note: "G4" },
-  { x: 180, y: 391, radius: 30, color: "#ff006e", ringColor: "#ffffff", note: "E3" },
-  { x: 780, y: 391, radius: 30, color: "#9b5de5", ringColor: "#ffffff", note: "B4" },
-  { x: GAME_WIDTH / 2, y: 455, radius: 36, color: "#3a86ff", ringColor: "#ffffff", note: "C4" },
+  { x: 845, y: 345, radius: 32, color: "#00f5d4", ringColor: "#ffffff", note: "C4", isHit: false },
 ];
 
 const BANNERS = [
@@ -116,9 +112,7 @@ const COLLIMATOR_NODES = [
 ];
 
 const EMITTERS = [
-  { x: 480, y: 242, angle: Math.PI / 2, color: "#4cc9f0", label: "Main Emitter" },
-  { x: 115, y: 345, angle: 0, color: "#00f5d4", label: "Left Emitter" },
-  { x: 845, y: 345, angle: Math.PI, color: "#ffbe0b", label: "Right Emitter" },
+  { x: 115, y: 345, angle: 0, color: "#00f5d4", label: "Level 1 Emitter" },
 ];
 
 const ENVIRONMENTAL_OBJECTS = [
@@ -131,11 +125,10 @@ const ENVIRONMENTAL_OBJECTS = [
 ];
 
 const PARTICLE_BEAMS = [
-  { y: 266, direction: 1, speed: 220, color: "#00f5d4", offset: 0 },
-  { y: 345, direction: -1, speed: 260, color: "#ffbe0b", offset: 120 },
-  { y: 391, direction: 1, speed: 240, color: "#ff006e", offset: 240 },
-  { y: 455, direction: -1, speed: 200, color: "#3a86ff", offset: 60 },
+  { y: 345, direction: 1, speed: 240, color: "#00f5d4", offset: 0 },
 ];
+
+const ACOUSTIC_DAMPENERS = []; // None active in Level 1
 
 const inputState = {
   keys: new Set(),
@@ -547,6 +540,21 @@ function drawHeader(ctx) {
     `${alignLabel} (${pct}%)  |  Time: ${Math.ceil(gameState.loseCondition.timeRemaining)}s`,
     GAME_WIDTH - 20,
     18
+  );
+
+  // Guided gameplay hint for Level 1
+  ctx.fillStyle = "rgba(24, 20, 44, 0.78)";
+  ctx.beginPath();
+  ctx.roundRect(GAME_WIDTH / 2 - 280, GAME_HEIGHT - 40, 560, 28, 8);
+  ctx.fill();
+  ctx.fillStyle = "#cbf3f0";
+  ctx.font = "600 13px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(
+    "Level 1: Drag nodes 1 & 2 (or press 1/2 + Q/E) to align the beam into the C4 aperture",
+    GAME_WIDTH / 2,
+    GAME_HEIGHT - 26
   );
 }
 
