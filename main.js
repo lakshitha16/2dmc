@@ -72,6 +72,14 @@ function resetGameState(level = 1) {
   gameState.winCondition.alignedTargets = 0;
   gameState.loseCondition.misses = 0;
   gameState.loseCondition.timeRemaining = gameState.loseCondition.timeLimit;
+  gameState.feedback.message = "";
+  gameState.feedback.timer = 0;
+
+  if (typeof inputState !== "undefined") {
+    inputState.selectedNodeId = 0;
+    inputState.isDraggingNode = false;
+    inputState.isRepositioningNode = false;
+  }
 
   ACOUSTIC_DAMPENERS.length = 0;
   COLLIMATOR_NODES.length = 0;
@@ -236,6 +244,15 @@ function playDampenerCue(isActive) {
   }
 }
 
+const MAX_LEVEL = 2;
+
+const RESTART_BUTTON = {
+  x: GAME_WIDTH / 2 - 42,
+  y: 42,
+  width: 84,
+  height: 22,
+};
+
 const CONTINUE_BUTTON = {
   x: GAME_WIDTH / 2 - 90,
   y: 310,
@@ -297,7 +314,9 @@ window.addEventListener("keydown", (e) => {
     (key === "enter" || key === " ") &&
     gameState.gameStatus === GAME_STATUS.WON
   ) {
-    resetGameState(gameState.currentLevel + 1);
+    const nextLevel =
+      gameState.currentLevel >= MAX_LEVEL ? 1 : gameState.currentLevel + 1;
+    resetGameState(nextLevel);
   } else if (
     (key === "enter" || key === " ") &&
     gameState.gameStatus === GAME_STATUS.LOST
@@ -335,7 +354,18 @@ canvas.addEventListener("mousedown", (e) => {
   if (gameState.gameStatus === GAME_STATUS.WON) {
     const { x, y, width, height } = CONTINUE_BUTTON;
     if (pos.x >= x && pos.x <= x + width && pos.y >= y && pos.y <= y + height) {
-      resetGameState(gameState.currentLevel + 1);
+      const nextLevel =
+        gameState.currentLevel >= MAX_LEVEL ? 1 : gameState.currentLevel + 1;
+      resetGameState(nextLevel);
+      return;
+    }
+  }
+
+  // Instant restart button in HUD
+  {
+    const { x, y, width, height } = RESTART_BUTTON;
+    if (pos.x >= x && pos.x <= x + width && pos.y >= y && pos.y <= y + height) {
+      resetGameState(gameState.currentLevel);
       return;
     }
   }
@@ -771,6 +801,21 @@ function drawHeader(ctx) {
   ctx.fillStyle = anySentryAlerted ? "#ff006e" : "#00f5d4";
   ctx.fillText(sentryText, GAME_WIDTH - 20, 38);
 
+  // Instant Restart button in HUD
+  ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(RESTART_BUTTON.x, RESTART_BUTTON.y, RESTART_BUTTON.width, RESTART_BUTTON.height, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#e6edf3";
+  ctx.font = "600 11px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Restart (R)", GAME_WIDTH / 2, RESTART_BUTTON.y + RESTART_BUTTON.height / 2);
+
   // Transient action feedback banner
   if (gameState.feedback.timer > 0 && gameState.feedback.message) {
     ctx.fillStyle = "rgba(24, 20, 44, 0.88)";
@@ -1139,21 +1184,29 @@ function drawWinOverlay(ctx) {
   ctx.fill();
   ctx.stroke();
 
+  const isFinalVictory = gameState.currentLevel >= MAX_LEVEL;
+
   ctx.fillStyle = "#00f5d4";
   ctx.font = "700 28px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(`Level ${gameState.currentLevel} Complete!`, GAME_WIDTH / 2, 220);
+  ctx.fillText(
+    isFinalVictory ? "Final Victory!" : `Level ${gameState.currentLevel} Complete!`,
+    GAME_WIDTH / 2,
+    220
+  );
 
   ctx.fillStyle = "#e6edf3";
   ctx.font = "500 16px system-ui, sans-serif";
   ctx.fillText(
-    "Parallel rays aligned into the target aperture.",
+    isFinalVictory
+      ? `Amphitheater mastered! Final Score: ${gameState.score}`
+      : "Parallel rays aligned into the target aperture.",
     GAME_WIDTH / 2,
     265
   );
 
-  // Continue button
+  // Continue / Play Again button
   const { x, y, width, height } = CONTINUE_BUTTON;
   ctx.fillStyle = "#00f5d4";
   ctx.beginPath();
@@ -1162,7 +1215,11 @@ function drawWinOverlay(ctx) {
 
   ctx.fillStyle = "#18142c";
   ctx.font = "700 16px system-ui, sans-serif";
-  ctx.fillText("Continue", GAME_WIDTH / 2, y + height / 2 + 1);
+  ctx.fillText(
+    isFinalVictory ? "Play Again" : "Continue",
+    GAME_WIDTH / 2,
+    y + height / 2 + 1
+  );
   ctx.restore();
 }
 
