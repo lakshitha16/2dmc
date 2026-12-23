@@ -130,6 +130,13 @@ const PARTICLE_BEAMS = [
 
 const ACOUSTIC_DAMPENERS = []; // None active in Level 1
 
+const CONTINUE_BUTTON = {
+  x: GAME_WIDTH / 2 - 90,
+  y: 310,
+  width: 180,
+  height: 44,
+};
+
 const inputState = {
   keys: new Set(),
   mouse: { x: 0, y: 0, isDown: false, hoveredNodeId: -1 },
@@ -172,6 +179,11 @@ window.addEventListener("keydown", (e) => {
     }
   } else if (key === "r") {
     resetGameState(gameState.currentLevel);
+  } else if (
+    (key === "enter" || key === " ") &&
+    gameState.gameStatus === GAME_STATUS.WON
+  ) {
+    resetGameState(gameState.currentLevel + 1);
   }
 });
 
@@ -195,6 +207,15 @@ canvas.addEventListener("mousemove", (e) => {
 canvas.addEventListener("mousedown", (e) => {
   const pos = getCanvasCoords(e);
   inputState.mouse.isDown = true;
+
+  if (gameState.gameStatus === GAME_STATUS.WON) {
+    const { x, y, width, height } = CONTINUE_BUTTON;
+    if (pos.x >= x && pos.x <= x + width && pos.y >= y && pos.y <= y + height) {
+      resetGameState(gameState.currentLevel + 1);
+      return;
+    }
+  }
+
   const hitId = findNodeAt(pos.x, pos.y);
   if (hitId !== -1) {
     inputState.selectedNodeId = hitId;
@@ -797,6 +818,49 @@ function drawParticleBeams(ctx) {
   });
 }
 
+function drawWinOverlay(ctx) {
+  if (gameState.gameStatus !== GAME_STATUS.WON) return;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(13, 17, 23, 0.72)";
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  // Modal card
+  ctx.fillStyle = "#1f1838";
+  ctx.strokeStyle = "#00f5d4";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(GAME_WIDTH / 2 - 200, 170, 400, 215, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#00f5d4";
+  ctx.font = "700 28px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(`Level ${gameState.currentLevel} Complete!`, GAME_WIDTH / 2, 220);
+
+  ctx.fillStyle = "#e6edf3";
+  ctx.font = "500 16px system-ui, sans-serif";
+  ctx.fillText(
+    "Parallel rays aligned into the target aperture.",
+    GAME_WIDTH / 2,
+    265
+  );
+
+  // Continue button
+  const { x, y, width, height } = CONTINUE_BUTTON;
+  ctx.fillStyle = "#00f5d4";
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, 8);
+  ctx.fill();
+
+  ctx.fillStyle = "#18142c";
+  ctx.font = "700 16px system-ui, sans-serif";
+  ctx.fillText("Continue", GAME_WIDTH / 2, y + height / 2 + 1);
+  ctx.restore();
+}
+
 function render(ctx) {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -810,6 +874,7 @@ function render(ctx) {
   drawCollimatorNodes(ctx);
   drawPlayer(ctx);
   drawHeader(ctx);
+  drawWinOverlay(ctx);
 }
 
 function gameLoop(timestamp) {
