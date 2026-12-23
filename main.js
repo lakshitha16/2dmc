@@ -110,10 +110,136 @@ const BANNERS = [
   { x: 840, y: 42, w: 36, h: 78, color: "#00f5d4" },
 ];
 
+const COLLIMATOR_NODES = [
+  { id: 0, x: 310, y: 300, angle: -Math.PI / 4, radius: 18, color: "#4cc9f0" },
+  { id: 1, x: 650, y: 300, angle: (-3 * Math.PI) / 4, radius: 18, color: "#ffbe0b" },
+  { id: 2, x: 330, y: 420, angle: -Math.PI / 3, radius: 18, color: "#ff006e" },
+  { id: 3, x: 630, y: 420, angle: (-2 * Math.PI) / 3, radius: 18, color: "#00f5d4" },
+];
+
+const inputState = {
+  keys: new Set(),
+  mouse: { x: 0, y: 0, isDown: false, hoveredNodeId: -1 },
+  selectedNodeId: 0,
+  isDraggingNode: false,
+};
+
+function getCanvasCoords(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * GAME_WIDTH,
+    y: ((event.clientY - rect.top) / rect.height) * GAME_HEIGHT,
+  };
+}
+
+function findNodeAt(x, y) {
+  for (let i = COLLIMATOR_NODES.length - 1; i >= 0; i--) {
+    const node = COLLIMATOR_NODES[i];
+    const dx = x - node.x;
+    const dy = y - node.y;
+    if (Math.hypot(dx, dy) <= node.radius + 8) {
+      return node.id;
+    }
+  }
+  return -1;
+}
+
+window.addEventListener("keydown", (e) => {
+  const key = e.key.toLowerCase();
+  inputState.keys.add(key);
+
+  if (key === "tab") {
+    e.preventDefault();
+    inputState.selectedNodeId =
+      (inputState.selectedNodeId + 1) % COLLIMATOR_NODES.length;
+  } else if (key >= "1" && key <= "4") {
+    const idx = Number(key) - 1;
+    if (idx < COLLIMATOR_NODES.length) {
+      inputState.selectedNodeId = idx;
+    }
+  } else if (key === "r") {
+    resetGameState(gameState.currentLevel);
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  inputState.keys.delete(e.key.toLowerCase());
+});
+
+canvas.addEventListener("mousemove", (e) => {
+  const pos = getCanvasCoords(e);
+  inputState.mouse.x = pos.x;
+  inputState.mouse.y = pos.y;
+  inputState.mouse.hoveredNodeId = findNodeAt(pos.x, pos.y);
+
+  if (inputState.isDraggingNode && inputState.selectedNodeId !== -1) {
+    const node = COLLIMATOR_NODES[inputState.selectedNodeId];
+    node.angle = Math.atan2(pos.y - node.y, pos.x - node.x);
+    gameState.beamAlignment.angle = node.angle;
+  }
+});
+
+canvas.addEventListener("mousedown", (e) => {
+  const pos = getCanvasCoords(e);
+  inputState.mouse.isDown = true;
+  const hitId = findNodeAt(pos.x, pos.y);
+  if (hitId !== -1) {
+    inputState.selectedNodeId = hitId;
+    inputState.isDraggingNode = true;
+  }
+});
+
+window.addEventListener("mouseup", () => {
+  inputState.mouse.isDown = false;
+  inputState.isDraggingNode = false;
+});
+
+canvas.addEventListener(
+  "wheel",
+  (e) => {
+    if (inputState.selectedNodeId === -1) return;
+    e.preventDefault();
+    const node = COLLIMATOR_NODES[inputState.selectedNodeId];
+    node.angle += Math.sign(e.deltaY) * 0.08;
+    gameState.beamAlignment.angle = node.angle;
+  },
+  { passive: false }
+);
+
 function update(dt) {
   elapsedTime += dt;
 
   if (gameState.gameStatus !== GAME_STATUS.PLAYING) return;
+
+  // Smooth player movement (WASD / Arrow keys)
+  const moveSpeed = 240;
+  let dx = 0;
+  let dy = 0;
+  if (inputState.keys.has("w") || inputState.keys.has("arrowup")) dy -= 1;
+  if (inputState.keys.has("s") || inputState.keys.has("arrowdown")) dy += 1;
+  if (inputState.keys.has("a") || inputState.keys.has("arrowleft")) dx -= 1;
+  if (inputState.keys.has("d") || inputState.keys.has("arrowright")) dx += 1;
+
+  if (dx !== 0 || dy !== 0) {
+    const len = Math.hypot(dx, dy);
+    gameState.playerPosition.x = Math.max(
+      24,
+      Math.min(GAME_WIDTH - 24, gameState.playerPosition.x + (dx / len) * moveSpeed * dt)
+    );
+    gameState.playerPosition.y = Math.max(
+      235,
+      Math.min(GAME_HEIGHT - 24, gameState.playerPosition.y + (dy / len) * moveSpeed * dt)
+    );
+  }
+
+  // Smooth keyboard rotation for selected collimator node (Q / E)
+  if (inputState.selectedNodeId !== -1) {
+    const node = COLLIMATOR_NODES[inputState.selectedNodeId];
+    const rotateSpeed = 2.2;
+    if (inputState.keys.has("q")) node.angle -= rotateSpeed * dt;
+    if (inputState.keys.has("e")) node.angle += rotateSpeed * dt;
+    gameState.beamAlignment.angle = node.angle;
+  }
 
   gameState.loseCondition.timeRemaining = Math.max(
     0,
@@ -340,6 +466,61 @@ function drawHeader(ctx) {
   );
 }
 
+function drawCollimatorNodes(ctx) {
+  COLLIMATOR_NODES.forEach((node) => {
+    const isSelected = node.id === inputState.selectedNodeId;
+    const isHovered = node.id === inputState.mouse.hoveredNodeId;
+
+    // Selection / hover halo
+    if (isSelected || isHovered) {
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.radius + 7, 0, Math.PI * 2);
+      ctx.strokeStyle = isSelected ? "#ffffff" : "rgba(255, 255, 255, 0.45)";
+      ctx.lineWidth = isSelected ? 2.5 : 1.5;
+      ctx.stroke();
+    }
+
+    // Aim direction indicator
+    const aimLen = 42;
+    ctx.beginPath();
+    ctx.moveTo(node.x, node.y);
+    ctx.lineTo(
+      node.x + Math.cos(node.angle) * aimLen,
+      node.y + Math.sin(node.angle) * aimLen
+    );
+    ctx.strokeStyle = node.color;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Node body
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#18142c";
+    ctx.fill();
+    ctx.strokeStyle = node.color;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Node index label
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(node.id + 1), node.x, node.y);
+  });
+}
+
+function drawPlayer(ctx) {
+  const { x, y } = gameState.playerPosition;
+  ctx.beginPath();
+  ctx.arc(x, y, 14, 0, Math.PI * 2);
+  ctx.fillStyle = "#4cc9f0";
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+}
+
 function render(ctx) {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -347,6 +528,8 @@ function render(ctx) {
   drawWalkway(ctx);
   drawPlatforms(ctx);
   drawTargetAreas(ctx);
+  drawCollimatorNodes(ctx);
+  drawPlayer(ctx);
   drawHeader(ctx);
 }
 
