@@ -117,6 +117,21 @@ const COLLIMATOR_NODES = [
   { id: 3, x: 630, y: 420, angle: (-2 * Math.PI) / 3, radius: 18, color: "#00f5d4" },
 ];
 
+const EMITTERS = [
+  { x: 480, y: 242, angle: Math.PI / 2, color: "#4cc9f0", label: "Main Emitter" },
+  { x: 115, y: 345, angle: 0, color: "#00f5d4", label: "Left Emitter" },
+  { x: 845, y: 345, angle: Math.PI, color: "#ffbe0b", label: "Right Emitter" },
+];
+
+const ENVIRONMENTAL_OBJECTS = [
+  { type: "timpani", x: 62, y: 246, color: "#f4a261" },
+  { type: "timpani", x: 898, y: 246, color: "#e76f51" },
+  { type: "chimePillar", x: 315, y: 235, color: "#9b5de5" },
+  { type: "chimePillar", x: 645, y: 235, color: "#00bbf9" },
+  { type: "marimbaStand", x: 115, y: 485, color: "#ff006e" },
+  { type: "marimbaStand", x: 845, y: 485, color: "#ffbe0b" },
+];
+
 const inputState = {
   keys: new Set(),
   mouse: { x: 0, y: 0, isDown: false, hoveredNodeId: -1 },
@@ -415,25 +430,35 @@ function drawTargetAreas(ctx) {
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    // Target pad base (perspective ellipse)
+    // Target aperture housing (perspective ellipse)
     ctx.beginPath();
     ctx.ellipse(t.x, t.y, t.radius, t.radius * 0.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#18142c";
+    ctx.fill();
+    ctx.strokeStyle = t.color;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Aperture iris blades
+    ctx.beginPath();
+    ctx.ellipse(t.x, t.y, t.radius * 0.68, t.radius * 0.34, 0, 0, Math.PI * 2);
     ctx.fillStyle = t.color;
     ctx.fill();
     ctx.strokeStyle = t.ringColor;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // Inner concentric ring
-    ctx.beginPath();
-    ctx.ellipse(t.x, t.y, t.radius * 0.55, t.radius * 0.27, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Note label
+    // Glowing aperture core
+    ctx.beginPath();
+    ctx.ellipse(t.x, t.y, t.radius * 0.32, t.radius * 0.16, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.globalAlpha = 0.75 + pulse * 0.25;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Note badge
     ctx.fillStyle = "#18142c";
-    ctx.font = "700 12px system-ui, sans-serif";
+    ctx.font = "700 11px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(t.note, t.x, t.y + 1);
@@ -466,6 +491,94 @@ function drawHeader(ctx) {
   );
 }
 
+function drawEmitters(ctx) {
+  const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 5);
+
+  EMITTERS.forEach((em) => {
+    ctx.save();
+    ctx.translate(em.x, em.y);
+    ctx.rotate(em.angle);
+
+    // Emitter pedestal
+    ctx.fillStyle = "#2b2147";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-16, -14, 32, 28, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Emitter nozzle
+    ctx.fillStyle = em.color;
+    ctx.beginPath();
+    ctx.moveTo(14, -8);
+    ctx.lineTo(24, -4);
+    ctx.lineTo(24, 4);
+    ctx.lineTo(14, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing crystal core
+    ctx.beginPath();
+    ctx.arc(0, 0, 6 + pulse * 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = em.color;
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.restore();
+  });
+}
+
+function drawEnvironmentalObjects(ctx) {
+  ENVIRONMENTAL_OBJECTS.forEach((obj) => {
+    ctx.save();
+    ctx.translate(obj.x, obj.y);
+
+    if (obj.type === "timpani") {
+      // Kettle drum body
+      ctx.fillStyle = obj.color;
+      ctx.beginPath();
+      ctx.arc(0, 4, 16, 0, Math.PI);
+      ctx.fill();
+      ctx.strokeStyle = "#18142c";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Drumhead
+      ctx.fillStyle = "#fff1e6";
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 16, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (obj.type === "chimePillar") {
+      // Acoustic chime pillar
+      ctx.fillStyle = "#2b2147";
+      ctx.fillRect(-10, -28, 20, 34);
+      ctx.strokeStyle = obj.color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-10, -28, 20, 34);
+
+      // Hanging chime tubes
+      [-5, 0, 5].forEach((offset, idx) => {
+        ctx.fillStyle = obj.color;
+        ctx.fillRect(offset - 1.5, -22, 3, 18 - idx * 3);
+      });
+    } else if (obj.type === "marimbaStand") {
+      // Mini marimba prop
+      ctx.fillStyle = "#3d2d66";
+      ctx.fillRect(-26, -6, 52, 12);
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = obj.color;
+        ctx.fillRect(-22 + i * 10, -10, 7, 14 - i);
+      }
+    }
+
+    ctx.restore();
+  });
+}
+
 function drawCollimatorNodes(ctx) {
   COLLIMATOR_NODES.forEach((node) => {
     const isSelected = node.id === inputState.selectedNodeId;
@@ -480,26 +593,34 @@ function drawCollimatorNodes(ctx) {
       ctx.stroke();
     }
 
-    // Aim direction indicator
-    const aimLen = 42;
-    ctx.beginPath();
-    ctx.moveTo(node.x, node.y);
-    ctx.lineTo(
-      node.x + Math.cos(node.angle) * aimLen,
-      node.y + Math.sin(node.angle) * aimLen
-    );
+    // Mallet-pitch collimator rotating housing
+    ctx.save();
+    ctx.translate(node.x, node.y);
+    ctx.rotate(node.angle);
+
+    // Collimator lens barrel
+    ctx.fillStyle = "#2b2147";
     ctx.strokeStyle = node.color;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(4, -7, 26, 14, 4);
+    ctx.fill();
     ctx.stroke();
 
-    // Node body
+    // Pitch bar accent
+    ctx.fillStyle = node.color;
+    ctx.fillRect(26, -9, 5, 18);
+
+    // Base resonator disc
     ctx.beginPath();
-    ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+    ctx.arc(0, 0, node.radius, 0, Math.PI * 2);
     ctx.fillStyle = "#18142c";
     ctx.fill();
     ctx.strokeStyle = node.color;
     ctx.lineWidth = 3;
     ctx.stroke();
+
+    ctx.restore();
 
     // Node index label
     ctx.fillStyle = "#ffffff";
@@ -512,13 +633,48 @@ function drawCollimatorNodes(ctx) {
 
 function drawPlayer(ctx) {
   const { x, y } = gameState.playerPosition;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Drop shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
   ctx.beginPath();
-  ctx.arc(x, y, 14, 0, Math.PI * 2);
-  ctx.fillStyle = "#4cc9f0";
+  ctx.ellipse(0, 14, 14, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Percussionist cloak/body
+  ctx.fillStyle = "#3a86ff";
+  ctx.beginPath();
+  ctx.roundRect(-11, -4, 22, 18, 6);
   ctx.fill();
   ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2;
   ctx.stroke();
+
+  // Head
+  ctx.fillStyle = "#ffd166";
+  ctx.beginPath();
+  ctx.arc(0, -10, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#18142c";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Held marimba mallet
+  ctx.strokeStyle = "#f4a261";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(9, 2);
+  ctx.lineTo(20, -10);
+  ctx.stroke();
+
+  ctx.fillStyle = "#ff006e";
+  ctx.beginPath();
+  ctx.arc(21, -11, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
 }
 
 function render(ctx) {
@@ -527,7 +683,9 @@ function render(ctx) {
   drawBackground(ctx);
   drawWalkway(ctx);
   drawPlatforms(ctx);
+  drawEnvironmentalObjects(ctx);
   drawTargetAreas(ctx);
+  drawEmitters(ctx);
   drawCollimatorNodes(ctx);
   drawPlayer(ctx);
   drawHeader(ctx);
