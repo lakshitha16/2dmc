@@ -7,6 +7,79 @@ const GAME_HEIGHT = canvas.height;
 let lastTime = 0;
 let elapsedTime = 0;
 
+// Game state management
+const GAME_STATUS = {
+  PLAYING: "playing",
+  PAUSED: "paused",
+  WON: "won",
+  LOST: "lost",
+};
+
+const gameState = {
+  currentLevel: 1,
+  playerPosition: { x: GAME_WIDTH / 2, y: 495 },
+  gameStatus: GAME_STATUS.PLAYING,
+  beamAlignment: {
+    angle: -Math.PI / 2,
+    isAligned: false,
+    targetIndex: -1,
+  },
+  score: 0,
+  collisionStatus: {
+    isColliding: false,
+    hitTargetIndex: -1,
+    lastHitTime: 0,
+  },
+  winCondition: {
+    targetScore: 500,
+    requiredTargets: 5,
+    alignedTargets: 0,
+  },
+  loseCondition: {
+    maxMisses: 3,
+    misses: 0,
+    timeLimit: 60,
+    timeRemaining: 60,
+  },
+};
+
+function resetGameState(level = 1) {
+  gameState.currentLevel = level;
+  gameState.playerPosition = { x: GAME_WIDTH / 2, y: 495 };
+  gameState.gameStatus = GAME_STATUS.PLAYING;
+  gameState.beamAlignment = {
+    angle: -Math.PI / 2,
+    isAligned: false,
+    targetIndex: -1,
+  };
+  gameState.score = 0;
+  gameState.collisionStatus = {
+    isColliding: false,
+    hitTargetIndex: -1,
+    lastHitTime: 0,
+  };
+  gameState.winCondition.alignedTargets = 0;
+  gameState.loseCondition.misses = 0;
+  gameState.loseCondition.timeRemaining = gameState.loseCondition.timeLimit;
+}
+
+function checkWinLoseConditions() {
+  if (gameState.gameStatus !== GAME_STATUS.PLAYING) return;
+
+  const { score, winCondition, loseCondition } = gameState;
+  if (
+    score >= winCondition.targetScore ||
+    winCondition.alignedTargets >= winCondition.requiredTargets
+  ) {
+    gameState.gameStatus = GAME_STATUS.WON;
+  } else if (
+    loseCondition.misses >= loseCondition.maxMisses ||
+    loseCondition.timeRemaining <= 0
+  ) {
+    gameState.gameStatus = GAME_STATUS.LOST;
+  }
+}
+
 // Amphitheater layout constants
 const WALKWAY = {
   topWidth: 160,
@@ -39,6 +112,14 @@ const BANNERS = [
 
 function update(dt) {
   elapsedTime += dt;
+
+  if (gameState.gameStatus !== GAME_STATUS.PLAYING) return;
+
+  gameState.loseCondition.timeRemaining = Math.max(
+    0,
+    gameState.loseCondition.timeRemaining - dt
+  );
+  checkWinLoseConditions();
 }
 
 function drawBackground(ctx) {
@@ -239,6 +320,24 @@ function drawHeader(ctx) {
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   ctx.fillText("MARIMBA COLLIMATOR", GAME_WIDTH / 2, 16);
+
+  // Compact HUD for game state
+  ctx.font = "600 13px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#cbf3f0";
+  ctx.fillText(
+    `Level: ${gameState.currentLevel}  |  Score: ${gameState.score}`,
+    20,
+    18
+  );
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffecd1";
+  ctx.fillText(
+    `Time: ${Math.ceil(gameState.loseCondition.timeRemaining)}s  |  Status: ${gameState.gameStatus.toUpperCase()}`,
+    GAME_WIDTH - 20,
+    18
+  );
 }
 
 function render(ctx) {
