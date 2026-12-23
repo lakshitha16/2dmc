@@ -61,6 +61,14 @@ function resetGameState(level = 1) {
   gameState.winCondition.alignedTargets = 0;
   gameState.loseCondition.misses = 0;
   gameState.loseCondition.timeRemaining = gameState.loseCondition.timeLimit;
+
+  ACOUSTIC_DAMPENERS.length = 0;
+  if (level >= 2) {
+    ACOUSTIC_DAMPENERS.push(
+      { x: 480, y: 345, width: 26, height: 76, period: 3.0, activeDuration: 1.4, phaseOffset: 0.5, isActive: false },
+      { x: 745, y: 345, width: 26, height: 76, period: 3.0, activeDuration: 1.4, phaseOffset: 2.0, isActive: false }
+    );
+  }
 }
 
 function checkWinLoseConditions() {
@@ -128,7 +136,34 @@ const PARTICLE_BEAMS = [
   { y: 345, direction: 1, speed: 240, color: "#00f5d4", offset: 0 },
 ];
 
-const ACOUSTIC_DAMPENERS = []; // None active in Level 1
+const ACOUSTIC_DAMPENERS = []; // Populated on Level 2+
+
+let audioCtx = null;
+
+function playDampenerCue(isActive) {
+  try {
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      audioCtx = new AudioContextClass();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = isActive ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(isActive ? 220 : 440, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.12);
+  } catch {
+    // Ignore audio errors if blocked by browser autoplay policy
+  }
+}
 
 const CONTINUE_BUTTON = {
   x: GAME_WIDTH / 2 - 90,
@@ -295,6 +330,16 @@ function update(dt) {
   if (gameState.beamAlignment.isAligned) {
     gameState.score += Math.round(50 * dt);
   }
+
+  // Update off-beat acoustic dampeners
+  ACOUSTIC_DAMPENERS.forEach((d) => {
+    const cycleTime = (elapsedTime + d.phaseOffset) % d.period;
+    const nextActive = cycleTime < d.activeDuration;
+    if (nextActive !== d.isActive) {
+      d.isActive = nextActive;
+      playDampenerCue(d.isActive);
+    }
+  });
 
   checkBeamCollisions();
   checkWinLoseConditions();
@@ -766,6 +811,42 @@ function drawPlayer(ctx) {
   ctx.restore();
 }
 
+function drawAcousticDampeners(ctx) {
+  const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 8);
+
+  ACOUSTIC_DAMPENERS.forEach((d) => {
+    ctx.save();
+    ctx.translate(d.x, d.y);
+
+    // Sound-wave indicator rings when active
+    if (d.isActive) {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, d.width * 0.9 + pulse * 8, d.height * 0.55 + pulse * 8, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255, 0, 110, 0.5)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Dampener baffle body
+    ctx.fillStyle = d.isActive ? "#ff006e" : "rgba(74, 48, 109, 0.45)";
+    ctx.strokeStyle = d.isActive ? "#ffffff" : "#8338ec";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-d.width / 2, -d.height / 2, d.width, d.height, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Status label
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(d.isActive ? "DAMP" : "OPEN", 0, -d.height / 2 - 10);
+
+    ctx.restore();
+  });
+}
+
 function drawParticleBeams(ctx) {
   const particleSpacing = 80;
   const collimation = gameState.beamAlignment.collimation ?? 0;
@@ -869,6 +950,7 @@ function render(ctx) {
   drawPlatforms(ctx);
   drawEnvironmentalObjects(ctx);
   drawTargetAreas(ctx);
+  drawAcousticDampeners(ctx);
   drawParticleBeams(ctx);
   drawEmitters(ctx);
   drawCollimatorNodes(ctx);
