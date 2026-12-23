@@ -63,10 +63,22 @@ function resetGameState(level = 1) {
   gameState.loseCondition.timeRemaining = gameState.loseCondition.timeLimit;
 
   ACOUSTIC_DAMPENERS.length = 0;
+  COLLIMATOR_NODES.length = 0;
   if (level >= 2) {
+    COLLIMATOR_NODES.push(
+      { id: 0, x: 260, y: 345, angle: -0.35, targetAngle: 0, radius: 18, color: "#4cc9f0" },
+      { id: 1, x: 420, y: 300, angle: 0.4, targetAngle: 0, radius: 18, color: "#ffbe0b" },
+      { id: 2, x: 580, y: 390, angle: -0.45, targetAngle: 0, radius: 18, color: "#ff006e" },
+      { id: 3, x: 720, y: 345, angle: 0.3, targetAngle: 0, radius: 18, color: "#00f5d4" }
+    );
     ACOUSTIC_DAMPENERS.push(
       { x: 480, y: 345, width: 26, height: 76, period: 3.0, activeDuration: 1.4, phaseOffset: 0.5, isActive: false },
       { x: 745, y: 345, width: 26, height: 76, period: 3.0, activeDuration: 1.4, phaseOffset: 2.0, isActive: false }
+    );
+  } else {
+    COLLIMATOR_NODES.push(
+      { id: 0, x: 310, y: 345, angle: -0.35, targetAngle: 0, radius: 18, color: "#4cc9f0" },
+      { id: 1, x: 650, y: 345, angle: 0.35, targetAngle: 0, radius: 18, color: "#ffbe0b" }
     );
   }
 }
@@ -197,6 +209,7 @@ const inputState = {
   mouse: { x: 0, y: 0, isDown: false, hoveredNodeId: -1 },
   selectedNodeId: 0,
   isDraggingNode: false,
+  isRepositioningNode: false,
 };
 
 function getCanvasCoords(event) {
@@ -259,8 +272,13 @@ canvas.addEventListener("mousemove", (e) => {
 
   if (inputState.isDraggingNode && inputState.selectedNodeId !== -1) {
     const node = COLLIMATOR_NODES[inputState.selectedNodeId];
-    node.angle = Math.atan2(pos.y - node.y, pos.x - node.x);
-    gameState.beamAlignment.angle = node.angle;
+    if (inputState.isRepositioningNode) {
+      node.x = Math.max(40, Math.min(GAME_WIDTH - 40, pos.x));
+      node.y = Math.max(240, Math.min(GAME_HEIGHT - 40, pos.y));
+    } else {
+      node.angle = Math.atan2(pos.y - node.y, pos.x - node.x);
+      gameState.beamAlignment.angle = node.angle;
+    }
   }
 });
 
@@ -288,12 +306,14 @@ canvas.addEventListener("mousedown", (e) => {
   if (hitId !== -1) {
     inputState.selectedNodeId = hitId;
     inputState.isDraggingNode = true;
+    inputState.isRepositioningNode = e.shiftKey || e.button === 2;
   }
 });
 
 window.addEventListener("mouseup", () => {
   inputState.mouse.isDown = false;
   inputState.isDraggingNode = false;
+  inputState.isRepositioningNode = false;
 });
 
 canvas.addEventListener(
@@ -334,12 +354,17 @@ function update(dt) {
     );
   }
 
-  // Smooth keyboard rotation for selected collimator node (Q / E)
-  if (inputState.selectedNodeId !== -1) {
+  // Smooth keyboard rotation (Q / E) and repositioning (I / J / K / L) for selected node
+  if (inputState.selectedNodeId !== -1 && COLLIMATOR_NODES[inputState.selectedNodeId]) {
     const node = COLLIMATOR_NODES[inputState.selectedNodeId];
     const rotateSpeed = 2.2;
+    const nodeMoveSpeed = 160;
     if (inputState.keys.has("q")) node.angle -= rotateSpeed * dt;
     if (inputState.keys.has("e")) node.angle += rotateSpeed * dt;
+    if (inputState.keys.has("i")) node.y = Math.max(240, node.y - nodeMoveSpeed * dt);
+    if (inputState.keys.has("k")) node.y = Math.min(GAME_HEIGHT - 40, node.y + nodeMoveSpeed * dt);
+    if (inputState.keys.has("j")) node.x = Math.max(40, node.x - nodeMoveSpeed * dt);
+    if (inputState.keys.has("l")) node.x = Math.min(GAME_WIDTH - 40, node.x + nodeMoveSpeed * dt);
     gameState.beamAlignment.angle = node.angle;
   }
 
@@ -353,10 +378,15 @@ function update(dt) {
     beam.offset = (beam.offset + beam.direction * beam.speed * dt + GAME_WIDTH) % GAME_WIDTH;
   });
 
-  // Two-node mallet-pitch collimator alignment calculation
-  const err0 = Math.abs(Math.sin(COLLIMATOR_NODES[0].angle - COLLIMATOR_NODES[0].targetAngle));
-  const err1 = Math.abs(Math.sin(COLLIMATOR_NODES[1].angle - COLLIMATOR_NODES[1].targetAngle));
-  const alignmentQuality = Math.max(0, 1 - (err0 + err1) * 0.9);
+  // Multi-node mallet-pitch collimator alignment calculation
+  let totalError = 0;
+  COLLIMATOR_NODES.forEach((node) => {
+    const angleErr = Math.abs(Math.sin(node.angle - node.targetAngle));
+    const yErr = Math.min(1, Math.abs(node.y - 345) / 60);
+    totalError += angleErr + yErr * 0.5;
+  });
+  const avgError = COLLIMATOR_NODES.length > 0 ? totalError / COLLIMATOR_NODES.length : 0;
+  const alignmentQuality = Math.max(0, 1 - avgError * 1.4);
   gameState.beamAlignment.collimation = alignmentQuality;
   gameState.beamAlignment.isAligned = alignmentQuality >= 0.92;
 
