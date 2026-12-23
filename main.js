@@ -138,6 +138,19 @@ const PARTICLE_BEAMS = [
 
 const ACOUSTIC_DAMPENERS = []; // Populated on Level 2+
 
+const SENTRIES = [
+  {
+    x: GAME_WIDTH / 2,
+    y: 280,
+    minY: 250,
+    maxY: 470,
+    speed: 65,
+    direction: 1,
+    detectionRadius: 68,
+    isAlerted: false,
+  },
+];
+
 let audioCtx = null;
 
 function playDampenerCue(isActive) {
@@ -166,6 +179,13 @@ function playDampenerCue(isActive) {
 }
 
 const CONTINUE_BUTTON = {
+  x: GAME_WIDTH / 2 - 90,
+  y: 310,
+  width: 180,
+  height: 44,
+};
+
+const RETRY_BUTTON = {
   x: GAME_WIDTH / 2 - 90,
   y: 310,
   width: 180,
@@ -219,6 +239,11 @@ window.addEventListener("keydown", (e) => {
     gameState.gameStatus === GAME_STATUS.WON
   ) {
     resetGameState(gameState.currentLevel + 1);
+  } else if (
+    (key === "enter" || key === " ") &&
+    gameState.gameStatus === GAME_STATUS.LOST
+  ) {
+    resetGameState(gameState.currentLevel);
   }
 });
 
@@ -247,6 +272,14 @@ canvas.addEventListener("mousedown", (e) => {
     const { x, y, width, height } = CONTINUE_BUTTON;
     if (pos.x >= x && pos.x <= x + width && pos.y >= y && pos.y <= y + height) {
       resetGameState(gameState.currentLevel + 1);
+      return;
+    }
+  }
+
+  if (gameState.gameStatus === GAME_STATUS.LOST) {
+    const { x, y, width, height } = RETRY_BUTTON;
+    if (pos.x >= x && pos.x <= x + width && pos.y >= y && pos.y <= y + height) {
+      resetGameState(gameState.currentLevel);
       return;
     }
   }
@@ -338,6 +371,29 @@ function update(dt) {
     if (nextActive !== d.isActive) {
       d.isActive = nextActive;
       playDampenerCue(d.isActive);
+    }
+  });
+
+  // Update sound-sensitive sentries patrolling the central walkway
+  SENTRIES.forEach((sentry) => {
+    sentry.y += sentry.direction * sentry.speed * dt;
+    if (sentry.y >= sentry.maxY) {
+      sentry.y = sentry.maxY;
+      sentry.direction = -1;
+    } else if (sentry.y <= sentry.minY) {
+      sentry.y = sentry.minY;
+      sentry.direction = 1;
+    }
+
+    const distToPlayer = Math.hypot(
+      gameState.playerPosition.x - sentry.x,
+      gameState.playerPosition.y - sentry.y
+    );
+    const wasAlerted = sentry.isAlerted;
+    sentry.isAlerted = distToPlayer <= sentry.detectionRadius;
+
+    if (sentry.isAlerted && !wasAlerted) {
+      gameState.loseCondition.misses += 1;
     }
   });
 
@@ -765,6 +821,49 @@ function drawCollimatorNodes(ctx) {
   });
 }
 
+function drawSentries(ctx) {
+  SENTRIES.forEach((sentry) => {
+    ctx.save();
+    ctx.translate(sentry.x, sentry.y);
+
+    // Sound-sensitivity detection ring
+    ctx.beginPath();
+    ctx.arc(0, 0, sentry.detectionRadius, 0, Math.PI * 2);
+    ctx.fillStyle = sentry.isAlerted
+      ? "rgba(255, 0, 110, 0.16)"
+      : "rgba(255, 190, 11, 0.08)";
+    ctx.fill();
+    ctx.strokeStyle = sentry.isAlerted
+      ? "rgba(255, 0, 110, 0.65)"
+      : "rgba(255, 190, 11, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Sentry body
+    ctx.fillStyle = sentry.isAlerted ? "#ff006e" : "#ff9f1c";
+    ctx.beginPath();
+    ctx.roundRect(-12, -12, 24, 24, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Acoustic sensor visor
+    ctx.fillStyle = "#18142c";
+    ctx.fillRect(-8, -4, 16, 6);
+
+    if (sentry.isAlerted) {
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText("!", 0, -16);
+    }
+
+    ctx.restore();
+  });
+}
+
 function drawPlayer(ctx) {
   const { x, y } = gameState.playerPosition;
 
@@ -942,6 +1041,49 @@ function drawWinOverlay(ctx) {
   ctx.restore();
 }
 
+function drawLoseOverlay(ctx) {
+  if (gameState.gameStatus !== GAME_STATUS.LOST) return;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(13, 17, 23, 0.78)";
+  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  // Modal card
+  ctx.fillStyle = "#2b1426";
+  ctx.strokeStyle = "#ff006e";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(GAME_WIDTH / 2 - 200, 170, 400, 215, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#ff006e";
+  ctx.font = "700 28px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Level Failed", GAME_WIDTH / 2, 220);
+
+  const reason =
+    gameState.loseCondition.timeRemaining <= 0
+      ? "Time expired before collimation!"
+      : "A sound-sensitive sentry detected you.";
+  ctx.fillStyle = "#e6edf3";
+  ctx.font = "500 16px system-ui, sans-serif";
+  ctx.fillText(reason, GAME_WIDTH / 2, 265);
+
+  // Retry button
+  const { x, y, width, height } = RETRY_BUTTON;
+  ctx.fillStyle = "#ff006e";
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, 8);
+  ctx.fill();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 16px system-ui, sans-serif";
+  ctx.fillText("Retry", GAME_WIDTH / 2, y + height / 2 + 1);
+  ctx.restore();
+}
+
 function render(ctx) {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -954,9 +1096,11 @@ function render(ctx) {
   drawParticleBeams(ctx);
   drawEmitters(ctx);
   drawCollimatorNodes(ctx);
+  drawSentries(ctx);
   drawPlayer(ctx);
   drawHeader(ctx);
   drawWinOverlay(ctx);
+  drawLoseOverlay(ctx);
 }
 
 function gameLoop(timestamp) {
