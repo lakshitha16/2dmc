@@ -132,6 +132,13 @@ const ENVIRONMENTAL_OBJECTS = [
   { type: "marimbaStand", x: 845, y: 485, color: "#ffbe0b" },
 ];
 
+const PARTICLE_BEAMS = [
+  { y: 266, direction: 1, speed: 220, color: "#00f5d4", offset: 0 },
+  { y: 345, direction: -1, speed: 260, color: "#ffbe0b", offset: 120 },
+  { y: 391, direction: 1, speed: 240, color: "#ff006e", offset: 240 },
+  { y: 455, direction: -1, speed: 200, color: "#3a86ff", offset: 60 },
+];
+
 const inputState = {
   keys: new Set(),
   mouse: { x: 0, y: 0, isDown: false, hoveredNodeId: -1 },
@@ -260,6 +267,12 @@ function update(dt) {
     0,
     gameState.loseCondition.timeRemaining - dt
   );
+
+  // Advance parallel particle beams horizontally
+  PARTICLE_BEAMS.forEach((beam) => {
+    beam.offset = (beam.offset + beam.direction * beam.speed * dt + GAME_WIDTH) % GAME_WIDTH;
+  });
+
   checkWinLoseConditions();
 }
 
@@ -677,6 +690,53 @@ function drawPlayer(ctx) {
   ctx.restore();
 }
 
+function drawParticleBeams(ctx) {
+  const particleSpacing = 80;
+
+  PARTICLE_BEAMS.forEach((beam) => {
+    ctx.save();
+
+    // Outer beam glow
+    ctx.strokeStyle = beam.color;
+    ctx.globalAlpha = 0.22;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(0, beam.y);
+    ctx.lineTo(GAME_WIDTH, beam.y);
+    ctx.stroke();
+
+    // Inner bright beam core
+    ctx.globalAlpha = 0.75;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, beam.y);
+    ctx.lineTo(GAME_WIDTH, beam.y);
+    ctx.stroke();
+
+    // Moving directional particles & chevrons along the beam
+    ctx.globalAlpha = 0.95;
+    for (let x = beam.offset % particleSpacing; x < GAME_WIDTH; x += particleSpacing) {
+      // Glowing particle orb
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(x, beam.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Directional chevron showing travel direction
+      const dir = beam.direction;
+      ctx.strokeStyle = beam.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - dir * 8, beam.y - 5);
+      ctx.lineTo(x + dir * 2, beam.y);
+      ctx.lineTo(x - dir * 8, beam.y + 5);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  });
+}
+
 function render(ctx) {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
@@ -685,6 +745,7 @@ function render(ctx) {
   drawPlatforms(ctx);
   drawEnvironmentalObjects(ctx);
   drawTargetAreas(ctx);
+  drawParticleBeams(ctx);
   drawEmitters(ctx);
   drawCollimatorNodes(ctx);
   drawPlayer(ctx);
